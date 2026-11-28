@@ -27,3 +27,5 @@ jobs:
           python -m venv "$RUNNER_TEMP/workbench"
           "$RUNNER_TEMP/workbench/bin/pip" install --no-index --no-deps dist/*.whl
           "$RUNNER_TEMP/workbench/bin/assurance-workbench" assess examples/gateway-missing-span.json
+          python examples/caller_ack.py missing-receipt > "$RUNNER_TEMP/caller.json"
+          "$RUNNER_TEMP/workbench/bin/assurance-workbench" assess "$RUNNER_TEMP/caller.json"

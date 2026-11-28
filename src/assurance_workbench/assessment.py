@@ -2,7 +2,7 @@
 
 from dataclasses import asdict, dataclass
 
-from .evidence import Case, EvidenceError, Observation, SOURCE_VALUES
+from .evidence import Case, EvidenceError, Observation, REPLY_SOURCES, SOURCE_VALUES
 
 
 RULESET = "enqueue-handover-v1"
@@ -34,18 +34,21 @@ RETRY = {
 }
 
 
+def _verdict(support: list[str], refute: list[str]) -> str:
+    if support and refute:
+        return "conflicted"
+    if support:
+        return "supported"
+    if refute:
+        return "refuted"
+    return "unresolved"
+
+
 def _evaluate_claim(claim: Claim, observations: tuple[Observation, ...]) -> dict:
     matching = [record for record in observations if record.source == claim.source]
     support = [record.id for record in matching if record.outcome == claim.positive]
     refute = [record.id for record in matching if record.outcome != claim.positive]
-    if support and refute:
-        status = "conflicted"
-    elif support:
-        status = "supported"
-    elif refute:
-        status = "refuted"
-    else:
-        status = "unresolved"
+    status = _verdict(support, refute)
     return {
         "id": claim.id,
         "claim": claim.text,
@@ -57,8 +60,43 @@ def _evaluate_claim(claim: Claim, observations: tuple[Observation, ...]) -> dict
     }
 
 
-def _assess(observations: tuple[Observation, ...]) -> dict:
+def _caller_receipt(observations: tuple[Observation, ...]) -> dict:
+    support = [record.id for record in observations if record.source == "caller"]
+    refute = [
+        record.id for record in observations
+        if record.source == "host" and record.outcome == "interrupted"
+    ]
+    # A host handoff establishes a send, so it supplies no positive caller evidence.
+    host_handoff = any(
+        record.source == "host" and record.outcome == "delivered" for record in observations
+    )
+    status = _verdict(support, refute)
+    if status == "refuted" and host_handoff:
+        status = "unresolved"
+    follow_up = {
+        "unresolved": "Check the caller acknowledgement and host handoff for this reply ID.",
+        "conflicted": "Reconcile the caller acknowledgement with the host interruption for this reply ID.",
+    }
+    if status == "unresolved" and refute:
+        follow_up["unresolved"] = "Reconcile the conflicting host handoff records for this reply ID."
+    return {
+        "id": "caller_received",
+        "claim": "Caller received this reply",
+        "sources": ["caller", "host"],
+        "status": status,
+        "support": support,
+        "refute": refute,
+        "next_check": follow_up.get(status),
+    }
+
+
+def _assess(observations: tuple[Observation, ...], *, reply_bound: bool) -> dict:
     claims = [_evaluate_claim(claim, observations) for claim in CLAIMS]
+    if reply_bound:
+        next(claim for claim in claims if claim["id"] == "reply_delivered")["claim"] = (
+            "Host handed the reply to transport"
+        )
+        claims.append(_caller_receipt(observations))
     enqueue = next(result for result in claims if result["id"] == "enqueue_committed")
     decision, guidance = RETRY[enqueue["status"]]
     return {
@@ -71,23 +109,36 @@ def _assess(observations: tuple[Observation, ...]) -> dict:
     }
 
 
-def assess(case: Case, withheld: frozenset[str] = frozenset()) -> dict:
-    if withheld - SOURCE_VALUES.keys():
-        raise EvidenceError("unknown observation source")
+def _matching_observations(case: Case) -> tuple[tuple[Observation, ...], int, int]:
     in_scope = tuple(record for record in case.observations if record.scope == case.scope)
-    observations = tuple(record for record in in_scope if record.source not in withheld)
+    matched = tuple(
+        record for record in in_scope
+        if record.source not in REPLY_SOURCES or record.reply_id == case.reply_id
+    )
+    return matched, len(case.observations) - len(in_scope), len(in_scope) - len(matched)
+
+
+def assess(case: Case, withheld: frozenset[str] = frozenset()) -> dict:
+    if withheld - SOURCE_VALUES.keys() or (case.reply_id is None and "caller" in withheld):
+        raise EvidenceError("unknown observation source for this case")
+    matched, out_of_scope, other_reply = _matching_observations(case)
+    reply_bound = case.reply_id is not None
+    observations = tuple(record for record in matched if record.source not in withheld)
+    reply = {"reply_id": case.reply_id, "other_reply": other_reply} if reply_bound else {}
     return {
-        "ruleset": RULESET,
+        "ruleset": "enqueue-handover-v2" if reply_bound else RULESET,
         "scope": asdict(case.scope),
-        "out_of_scope": len(case.observations) - len(in_scope),
+        "out_of_scope": out_of_scope,
         "withheld": sorted(withheld),
-        **_assess(observations),
+        **reply,
+        **_assess(observations, reply_bound=reply_bound),
     }
 
 
 def replay_source_loss(case: Case) -> dict:
     baseline = assess(case)
-    sources = sorted({record.source for record in case.observations if record.scope == case.scope})
+    matched, _, _ = _matching_observations(case)
+    sources = sorted({record.source for record in matched})
     scenarios = []
     for source in sources:
         reduced = assess(case, frozenset({source}))

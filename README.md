@@ -18,6 +18,10 @@ Use `assess --format json` to read the observation IDs behind each verdict. To r
 
 The Workbench uses observations supplied by the operator. Its rules check their scope and meaning. Source identity and the accuracy of exported observations depend on the systems that produced them. Use the handover for human review of a single request.
 
+## Try the caller acknowledgement case
+
+The [reminder queue example](docs/caller-ack.md) sends a reply over a local socket and reads back an acknowledgement for that reply. Withhold the transaction receipt to see why a reply can be acknowledged while a retry remains on hold. The same example exercises disagreements about delivery and the enqueue.
+
 ## Tests
 
 ```sh

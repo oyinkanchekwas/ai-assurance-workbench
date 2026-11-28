@@ -15,12 +15,16 @@ def _markdown(report: dict) -> str:
         f"# Handover for `{scope['request']}`",
         "",
         f"System: `{scope['system']}` at `{scope['revision']}` (`{scope['environment']}`).",
+    ]
+    if report.get("reply_id"):
+        lines.append(f"Reply: `{report['reply_id']}`.")
+    lines.extend([
         "",
         f"Retry: {report['retry']['guidance']}",
         "",
         "| Claim | Status | Observation IDs |",
         "| --- | --- | --- |",
-    ]
+    ])
     for claim in report["claims"]:
         records = ", ".join(f"`{item}`" for item in claim["support"] + claim["refute"])
         lines.append(f"| {claim['claim']} | {claim['status']} | {records or 'None'} |")
@@ -35,6 +39,8 @@ def _markdown(report: dict) -> str:
         lines.extend(["", "Sources omitted: " + ", ".join(report["withheld"]) + "."])
     if report["out_of_scope"]:
         lines.extend(["", f"Observations from other scopes: {report['out_of_scope']}."])
+    if report.get("other_reply"):
+        lines.extend(["", f"Observations for a different reply: {report['other_reply']}."])
     return "\n".join(lines)
 
 

@@ -11,7 +11,9 @@ SOURCE_VALUES = {
     "target": frozenset({"committed", "rolled_back"}),
     "gateway": frozenset({"succeeded", "execution_failed", "execution_uncertain"}),
     "host": frozenset({"delivered", "interrupted"}),
+    "caller": frozenset({"acknowledged"}),
 }
+REPLY_SOURCES = frozenset({"host", "caller"})
 SCOPE_FIELDS = ("system", "revision", "environment", "request")
 TOKEN = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}")
 MAX_BYTES = 1_048_576
@@ -35,12 +37,14 @@ class Observation:
     scope: Scope
     source: str
     outcome: str
+    reply_id: str | None = None
 
 
 @dataclass(frozen=True)
 class Case:
     scope: Scope
     observations: tuple[Observation, ...]
+    reply_id: str | None = None
 
 
 def _exact_fields(value, fields, location):
@@ -60,28 +64,38 @@ def _scope(value, location):
 
 
 def parse_case(value) -> Case:
-    _exact_fields(value, ("schema_version", "scope", "observations"), "case")
-    if type(value["schema_version"]) is not int or value["schema_version"] != 1:
-        raise EvidenceError("case.schema_version: expected 1")
+    version = value.get("schema_version") if isinstance(value, dict) else None
+    if type(version) is not int or version not in {1, 2}:
+        raise EvidenceError("case.schema_version: expected 1 or 2")
+    base_fields = ("schema_version", "scope", "observations")
+    _exact_fields(value, base_fields + (("reply_id",) if version == 2 else ()), "case")
     scope = _scope(value["scope"], "case.scope")
+    reply_id = _token(value["reply_id"], "case.reply_id") if version == 2 else None
     if not isinstance(value["observations"], list):
         raise EvidenceError("case.observations: expected an array")
     observations = {}
     for index, record in enumerate(value["observations"], start=1):
         location = f"observation {index}"
-        _exact_fields(record, ("id", "scope", "source", "outcome"), location)
+        source = record.get("source") if isinstance(record, dict) else None
+        if not isinstance(source, str) or source not in SOURCE_VALUES:
+            raise EvidenceError(f"{location}.source: unknown source")
+        if source == "caller" and version == 1:
+            raise EvidenceError(f"{location}.source: caller observations require version 2")
+        on_reply = version == 2 and source in REPLY_SOURCES
+        fields = ("id", "scope", "source", "outcome")
+        _exact_fields(record, fields + (("reply_id",) if on_reply else ()), location)
         record_id = _token(record["id"], f"{location}.id")
         if record_id in observations:
             raise EvidenceError(f"{location}: duplicate observation ID")
         record_scope = _scope(record["scope"], f"{location}.scope")
-        source = record["source"]
         outcome = record["outcome"]
-        if not isinstance(source, str) or source not in SOURCE_VALUES:
-            raise EvidenceError(f"{location}.source: unknown source")
         if not isinstance(outcome, str) or outcome not in SOURCE_VALUES[source]:
             raise EvidenceError(f"{location}.outcome: invalid for this source")
-        observations[record_id] = Observation(record_id, record_scope, source, outcome)
-    return Case(scope, tuple(sorted(observations.values(), key=lambda record: record.id)))
+        observed_reply = _token(record["reply_id"], f"{location}.reply_id") if on_reply else None
+        observations[record_id] = Observation(
+            record_id, record_scope, source, outcome, observed_reply
+        )
+    return Case(scope, tuple(sorted(observations.values(), key=lambda record: record.id)), reply_id)
 
 
 def _unique_keys(pairs):
