@@ -1,0 +1,18 @@
+# Case format
+
+A case describes one attempt to enqueue a job. Use a different request identifier for each attempt. Version 1 takes a JSON object with `schema_version: 1`, `scope`, and an `observations` array.
+
+A scope has `system`, `revision`, `environment`, and `request`. Each observation has an `id`, a full `scope`, a `source`, and an `outcome`. Observation IDs must be distinct within the file. The case uses observations whose four scope fields match its own. Reports count the rest without displaying their identifiers.
+
+| Source | Outcomes | What to record |
+| --- | --- | --- |
+| `approval` | `accepted`, `rejected` | The Gateway's approval decision for the request. |
+| `target` | `committed`, `rolled_back` | A receipt written in the enqueue transaction, or an authoritative record of rollback. |
+| `gateway` | `succeeded`, `execution_failed`, `execution_uncertain` | The Gateway's own result. |
+| `host` | `delivered`, `interrupted` | A host or caller observation that settles the reply handoff. |
+
+Use opaque identifiers. An unavailable span, an empty queue search, and a missing receipt leave their respective outcomes unobserved. For an interrupted host reply, supply `interrupted` only when the source establishes that this attempt stopped before handoff.
+
+The assessor gives a claim one of four statuses: supported, refuted, unresolved, or conflicted. Conflicted claims carry the IDs on both sides. JSON handovers separate those IDs into `support` and `refute`. The `replay` command removes one in-scope source at a time and returns the status changes and retry guidance for each omission.
+
+A recorded rollback opens a review of retry safeguards and fresh approval. Missing or conflicting target observations leave the retry on hold. A committed receipt directs the operator to keep the existing enqueue and investigate delivery separately.

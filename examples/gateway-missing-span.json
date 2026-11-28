@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "scope": {
+    "system": "secure-agent-gateway",
+    "revision": "7d95195de0aad1047f7abd3d1990034be402b289",
+    "environment": "local-fixture",
+    "request": "host-interruption"
+  },
+  "observations": [
+    {
+      "id": "approval-1",
+      "scope": {
+        "system": "secure-agent-gateway",
+        "revision": "7d95195de0aad1047f7abd3d1990034be402b289",
+        "environment": "local-fixture",
+        "request": "host-interruption"
+      },
+      "source": "approval",
+      "outcome": "accepted"
+    },
+    {
+      "id": "receipt-2",
+      "scope": {
+        "system": "secure-agent-gateway",
+        "revision": "7d95195de0aad1047f7abd3d1990034be402b289",
+        "environment": "local-fixture",
+        "request": "host-interruption"
+      },
+      "source": "target",
+      "outcome": "committed"
+    },
+    {
+      "id": "gateway-3",
+      "scope": {
+        "system": "secure-agent-gateway",
+        "revision": "7d95195de0aad1047f7abd3d1990034be402b289",
+        "environment": "local-fixture",
+        "request": "host-interruption"
+      },
+      "source": "gateway",
+      "outcome": "succeeded"
+    }
+  ]
+}
