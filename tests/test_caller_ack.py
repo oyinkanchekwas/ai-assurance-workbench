@@ -27,8 +27,11 @@ class CallerAcknowledgementTests(unittest.TestCase):
         self.assertEqual(result["reply_id"], self.full["reply_id"])
         self.assertEqual(claims(result)["caller_received"]["status"], "supported")
         self.assertEqual(claims(result)["caller_received"]["support"], ["caller-ack"])
+        self.assertIsNone(claims(result)["caller_received"]["next_check"])
         self.assertEqual(claims(result)["reply_delivered"]["claim"], "Host handed the reply to transport")
-        self.assertEqual(result["retry"]["decision"], "keep_enqueue")
+        self.assertEqual(result["retry"], {
+            "decision": "keep_enqueue", "guidance": "Keep the existing job.",
+        })
 
     def test_missing_receipt_holds_retry_even_when_the_caller_acknowledged(self):
         result = assess(parse_case(run("missing-receipt")))
@@ -45,6 +48,7 @@ class CallerAcknowledgementTests(unittest.TestCase):
         self.assertEqual(delivery["refute"], ["host-interruption"])
         self.assertIn("Reconcile", delivery["next_check"])
         self.assertEqual(result["retry"]["decision"], "keep_enqueue")
+        self.assertEqual(result["retry"]["guidance"], "Keep the existing job.")
 
     def test_conflicting_target_records_hold_retry(self):
         result = assess(parse_case(run("conflicting-target")))
@@ -86,6 +90,8 @@ class CallerAcknowledgementTests(unittest.TestCase):
 
     def test_host_handoff_alone_leaves_caller_receipt_unresolved(self):
         result = assess(parse_case(self.full), frozenset({"caller"}))
+        self.assertEqual(result["retry"]["decision"], "keep_enqueue")
+        self.assertEqual(result["retry"]["guidance"], "Keep the existing job.")
         self.assertEqual(claims(result)["reply_delivered"]["status"], "supported")
         self.assertEqual(claims(result)["caller_received"]["status"], "unresolved")
         self.assertEqual(

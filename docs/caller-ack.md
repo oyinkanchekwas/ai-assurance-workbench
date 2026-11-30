@@ -4,12 +4,12 @@ The example inserts a reminder and its receipt in one SQLite transaction. A sepa
 
 | Records available for review | Enqueue committed | Caller received reply | Retry |
 | --- | --- | --- | --- |
-| Transaction receipt and caller acknowledgement | Supported | Supported | Keep the existing enqueue |
+| Transaction receipt and caller acknowledgement | Supported | Supported | Keep the existing job |
 | Caller acknowledgement; transaction receipt withheld | Unresolved | Supported | Hold pending the transaction outcome |
-| Receipt and acknowledgement; host reports pre-handoff interruption | Supported | Conflicted | Keep the existing enqueue; reconcile the delivery records |
+| Receipt and acknowledgement; host reports pre-handoff interruption | Supported | Conflicted | Keep the existing job; reconcile the delivery records |
 | Receipt and rollback report; caller acknowledgement | Conflicted | Supported | Hold and reconcile the target records |
 
-Each run enqueues one reminder. The conflicting cases introduce a disagreeing observation after the exchange to exercise the handover rules. The socket pair supplies a local reply path. Source authentication and attestation belong to the systems supplying observations.
+Each run queues one reminder. The disagreement cases add a host interruption or rollback report after the socket exchange.
 
 ## Run the cases
 

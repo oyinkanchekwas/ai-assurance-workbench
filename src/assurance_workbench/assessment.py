@@ -33,7 +33,7 @@ HOST_HANDOFF = Claim(
 )
 
 RETRY = {
-    "supported": ("keep_enqueue", "Keep the existing enqueue; investigate delivery separately."),
+    "supported": ("keep_enqueue", "Keep the existing job."),
     "refuted": ("review_retry", "Check retry safeguards and seek a fresh approval before resubmitting."),
     "unresolved": ("hold", "Hold the retry while the transaction outcome is unresolved."),
     "conflicted": ("hold", "Hold the retry and reconcile the target records."),

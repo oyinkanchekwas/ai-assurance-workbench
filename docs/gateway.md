@@ -1,8 +1,8 @@
 # Gateway handover after an interrupted reply
 
-In the local Graphile Worker experiment, the Gateway resumed a request after scripted approval. The adapter stored the Gateway request ID and the Graphile Worker job ID in the same PostgreSQL transaction as the enqueue. A separate database query matched the receipt to the queue row. A local host stub stopped before handing the Gateway result to the fixture caller.
+In the local Graphile Worker experiment, the Gateway resumed an approved request. The adapter wrote the request ID and the new job ID into a receipt in the same PostgreSQL transaction that queued the job. A separate query matched the receipt to the queue row. The test host stopped before handing the Gateway result to the caller.
 
-The [complete case](../examples/gateway.json) uses short identifiers for the approval, receipt, Gateway result, and host interruption. The [missing-span view](../examples/gateway-missing-span.json) represents the same host-interruption path with the final host observation omitted. Each file describes a local, controlled run. The receipt establishes that the enqueue committed; job execution is outside the case.
+The [complete case](../examples/gateway.json) follows the run through the host interruption. The [missing-span case](../examples/gateway-missing-span.json) uses the same run without its final host span. The last row shows a replay without the database receipt. The job receipt describes the enqueue; whether the worker ran the job is a separate question.
 
 | View | Approval accepted | Enqueue committed | Reply delivered | Retry guidance |
 | --- | --- | --- | --- | --- |
@@ -10,4 +10,4 @@ The [complete case](../examples/gateway.json) uses short identifiers for the app
 | Final host span omitted | Supported | Supported | Unresolved | Keep the existing enqueue |
 | Target receipt withheld | Supported | Unresolved | Refuted | Hold pending the target outcome |
 
-The third row is an omission in the Workbench replay. It describes the reviewer's view when the target observation is withheld. For a known interruption with a committed enqueue, the operator can check how to return the existing result. For an unresolved delivery, the next check is a host delivery record or a caller acknowledgement for the same request.
+The database receipt shows that the job was queued. If the host reports an interruption, look for a way to return the existing result. If the final host span is missing, keep the queued job and look for a delivery record or caller acknowledgement for that request. Without the receipt, hold the retry and check the database.
