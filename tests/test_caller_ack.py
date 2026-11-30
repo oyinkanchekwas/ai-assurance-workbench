@@ -88,6 +88,22 @@ class CallerAcknowledgementTests(unittest.TestCase):
         result = assess(parse_case(self.full), frozenset({"caller"}))
         self.assertEqual(claims(result)["reply_delivered"]["status"], "supported")
         self.assertEqual(claims(result)["caller_received"]["status"], "unresolved")
+        self.assertEqual(
+            claims(result)["caller_received"]["next_check"],
+            "Check for a caller acknowledgement for this reply ID.",
+        )
+
+    def test_missing_host_record_points_to_host_when_acknowledgement_is_present(self):
+        result = assess(parse_case(run("conflicting-target")), frozenset({"host"}))
+        by_claim = claims(result)
+        self.assertEqual(result["retry"]["decision"], "hold")
+        self.assertEqual(by_claim["enqueue_committed"]["status"], "conflicted")
+        self.assertEqual(by_claim["caller_received"]["status"], "supported")
+        self.assertIsNone(by_claim["caller_received"]["next_check"])
+        self.assertEqual(
+            by_claim["reply_delivered"]["next_check"],
+            "Check the host handoff record for this reply ID.",
+        )
 
     def test_conflicting_host_records_cannot_settle_caller_receipt_on_their_own(self):
         data = deepcopy(self.full)

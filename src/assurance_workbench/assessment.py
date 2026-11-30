@@ -17,13 +17,19 @@ class Claim:
     next_check: str
 
 
-CLAIMS = (
+COMMON_CLAIMS = (
     Claim("approval_accepted", "Gateway accepted approval", "approval", "accepted",
           "Check the Gateway approval record for this request."),
     Claim("enqueue_committed", "Enqueue committed", "target", "committed",
           "Look up the transaction receipt or a definitive rollback record."),
-    Claim("reply_delivered", "Host handed the reply to the caller", "host", "delivered",
-          "Check the host delivery record or a caller acknowledgement."),
+)
+HOST_DELIVERY = Claim(
+    "reply_delivered", "Host handed the reply to the caller", "host", "delivered",
+    "Check the host delivery record or a caller acknowledgement.",
+)
+HOST_HANDOFF = Claim(
+    "reply_delivered", "Host handed the reply to transport", "host", "delivered",
+    "Check the host handoff record for this reply ID.",
 )
 
 RETRY = {
@@ -74,7 +80,7 @@ def _caller_receipt(observations: tuple[Observation, ...]) -> dict:
     if status == "refuted" and host_handoff:
         status = "unresolved"
     follow_up = {
-        "unresolved": "Check the caller acknowledgement and host handoff for this reply ID.",
+        "unresolved": "Check for a caller acknowledgement for this reply ID.",
         "conflicted": "Reconcile the caller acknowledgement with the host interruption for this reply ID.",
     }
     if status == "unresolved" and refute:
@@ -91,11 +97,9 @@ def _caller_receipt(observations: tuple[Observation, ...]) -> dict:
 
 
 def _assess(observations: tuple[Observation, ...], *, reply_bound: bool) -> dict:
-    claims = [_evaluate_claim(claim, observations) for claim in CLAIMS]
+    host_claim = HOST_HANDOFF if reply_bound else HOST_DELIVERY
+    claims = [_evaluate_claim(claim, observations) for claim in (*COMMON_CLAIMS, host_claim)]
     if reply_bound:
-        next(claim for claim in claims if claim["id"] == "reply_delivered")["claim"] = (
-            "Host handed the reply to transport"
-        )
         claims.append(_caller_receipt(observations))
     enqueue = next(result for result in claims if result["id"] == "enqueue_committed")
     decision, guidance = RETRY[enqueue["status"]]
