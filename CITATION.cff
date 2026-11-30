@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "Please cite this software if you use it in research."
+title: AI Assurance Workbench
+type: software
+authors:
+  - family-names: Onwuchekwa
+    given-names: Oyinkansola
+version: 0.1.0
+license: MIT
+repository-code: https://github.com/oyinkanchekwas/ai-assurance-workbench

@@ -27,3 +27,7 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
 [Related work](docs/related-work.md) covers governance platforms, claim assessment, and risk management.
+
+## Licence
+
+[MIT](LICENSE). See [CITATION.cff](CITATION.cff) for the software citation.

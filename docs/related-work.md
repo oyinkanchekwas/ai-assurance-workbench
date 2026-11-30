@@ -8,4 +8,4 @@
 
 ## Risk management
 
-The [NIST AI RMF Core](https://airc.nist.gov/airmf-resources/airmf/5-sec-core/) places incident response, recovery, and communication under Manage 4. A request handover can inform those activities. The Workbench assesses the supplied observations for one request; a risk owner makes the incident and deployment decisions. The [OSCAL Assessment Results model](https://pages.nist.gov/OSCAL/learn/concepts/layer/assessment/assessment-results/) separates observations from findings. The Workbench uses its own JSON format.
+The [NIST AI RMF Core](https://airc.nist.gov/airmf-resources/airmf/5-sec-core/) places incident response, recovery, and communication under Manage 4. A Workbench handover can help an operator decide what to check before retrying a request. The [OSCAL Assessment Results model](https://pages.nist.gov/OSCAL/learn/concepts/layer/assessment/assessment-results/) separates observations from findings. In the Workbench's JSON output, each verdict refers to the observations that support or refute it.
